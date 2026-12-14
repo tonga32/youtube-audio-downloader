@@ -1,5 +1,6 @@
 from pathlib import Path
 from urllib.parse import urlparse
+import hmac
 import os
 import shutil
 import tempfile
@@ -16,11 +17,7 @@ def is_supported_youtube_url(value: str) -> bool:
     try:
         parsed = urlparse(value.strip())
         host = (parsed.hostname or "").lower()
-        allowed = (
-            host == "youtu.be"
-            or host == "youtube.com"
-            or host.endswith(".youtube.com")
-        )
+        allowed = host == "youtu.be" or host == "youtube.com" or host.endswith(".youtube.com")
         return parsed.scheme in {"http", "https"} and allowed
     except ValueError:
         return False
@@ -31,8 +28,18 @@ def home():
     return render_template("index.html")
 
 
+@app.get("/health")
+def health():
+    return jsonify(status="ok")
+
+
 @app.post("/api/download")
 def download_audio():
+    access_password = os.environ.get("ACCESS_PASSWORD", "")
+    supplied_password = request.headers.get("X-Access-Password", "")
+    if not access_password or not hmac.compare_digest(supplied_password, access_password):
+        return jsonify(error="Contraseña incorrecta o no configurada."), 401
+
     data = request.get_json(silent=True) or {}
     url = str(data.get("url", "")).strip()
     confirmed = data.get("authorized") is True
@@ -44,8 +51,6 @@ def download_audio():
         return jsonify(error="Pegá un enlace válido de YouTube."), 400
 
     work_dir = Path(tempfile.mkdtemp(prefix="youtube-audio-"))
-    ffmpeg_location = os.environ.get("FFMPEG_LOCATION")
-
     options = {
         "format": "bestaudio/best",
         "outtmpl": str(work_dir / "%(title).180B [%(id)s].%(ext)s"),
@@ -62,16 +67,13 @@ def download_audio():
         }],
     }
 
-    if ffmpeg_location:
-        options["ffmpeg_location"] = ffmpeg_location
-
     try:
         with yt_dlp.YoutubeDL(options) as ydl:
-            info = ydl.extract_info(url, download=True)
+            ydl.extract_info(url, download=True)
 
         audio_files = list(work_dir.glob("*.mp3"))
         if not audio_files:
-            raise RuntimeError("No se encontró el MP3 generado. Revisá que FFmpeg esté instalado.")
+            raise RuntimeError("No se encontró el MP3 generado. Revisá la instalación de FFmpeg.")
 
         audio_path = audio_files[0]
         response = send_file(
@@ -86,12 +88,11 @@ def download_audio():
     except DownloadError:
         shutil.rmtree(work_dir, ignore_errors=True)
         return jsonify(error="No se pudo procesar el enlace. Puede que el video no esté disponible o que yt-dlp necesite actualizarse."), 400
-    except Exception as exc:
+    except Exception:
         shutil.rmtree(work_dir, ignore_errors=True)
         app.logger.exception("Error al convertir audio")
-        return jsonify(error=str(exc) or "Ocurrió un error inesperado."), 500
+        return jsonify(error="Ocurrió un error al procesar el audio."), 500
 
 
 if __name__ == "__main__":
-    # Solo escucha en esta computadora; no expone el descargador a Internet.
-    app.run(host="127.0.0.1", port=5000, debug=False)
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "5000")), debug=False)
