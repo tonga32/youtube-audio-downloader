@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111111">
+  <title>YouTube Audio — MP3</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="shell">
+    <div class="topline"><span class="dot"></span> HERRAMIENTA LOCAL</div>
+    <section class="panel">
+      <div class="eyebrow">AUDIO EXTRACTOR / 01</div>
+      <h1>YouTube <span>→</span> MP3</h1>
+      <p class="intro">Convertí a MP3 el audio de contenido propio o que tengas autorización para descargar.</p>
+
+      <form id="download-form">
+        <label for="url">ENLACE DE YOUTUBE</label>
+        <div class="url-wrap">
+          <input id="url" name="url" type="url" placeholder="https://www.youtube.com/watch?v=..." required autocomplete="url">
+        </div>
+
+        <label class="consent">
+          <input id="authorized" type="checkbox" required>
+          <span>Confirmo que tengo derecho o permiso para descargar este contenido.</span>
+        </label>
+
+        <button id="submit" type="submit">
+          <span id="button-label">DESCARGAR MP3</span>
+          <span class="arrow">↗</span>
+        </button>
+      </form>
+
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+      <div class="meta">
+        <span>MP3 · 192 KBPS</span>
+        <span>PROCESAMIENTO LOCAL</span>
+      </div>
+    </section>
+    <footer>yt-dlp + FFmpeg <span>·</span> Uso personal</footer>
+  </main>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
